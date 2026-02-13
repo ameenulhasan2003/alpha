@@ -73,24 +73,9 @@ static void motor_task(void *arg) {
     }
 }
 
-esp_err_t motor_controller_init(void) {
-    CHECK_ESP(hal_motor_init(), TAG, "HAL Motor Init Failed");
-    
-    load_speed_from_nvs();
-    motor_ctx.state = MOTOR_STATE_IDLE;
-    motor_ctx.system_enabled = false;
-
-    BaseType_t xRet = xTaskCreate(motor_task, "motor_task", 2048, NULL, 5, &motor_ctx.task_handle);
-    if (xRet != pdPASS) {
-        ESP_LOGE(TAG, "Task Create Failed");
-        return ESP_ERR_NO_MEM;
-    }
-    return ESP_OK;
-}
-
-void motor_controller_handle_event(sys_event_t *evt) {
-    configASSERT(evt != NULL);
-    switch (evt->id) {
+static void motor_event_handler(void* arg, esp_event_base_t base, int32_t id, void* data) {
+    xSemaphoreTake(NULL, 0); // No mutex needed for simple state here, but for consistency if expanded
+    switch (id) {
         case SYS_EVENT_SWITCH_ON:
             motor_ctx.system_enabled = true;
             motor_ctx.state = MOTOR_STATE_RUNNING;
@@ -101,15 +86,32 @@ void motor_controller_handle_event(sys_event_t *evt) {
 
         case SYS_EVENT_SWITCH_OFF:
         case SYS_EVENT_MOTOR_TIMEOUT:
+        case SYS_EVENT_POWER_OFF:
             motor_ctx.system_enabled = false;
             motor_ctx.state = MOTOR_STATE_IDLE;
             hal_motor_stop();
             ESP_LOGI(TAG, "Motor STOP");
             break;
-            
-        default:
-            break;
     }
+}
+
+esp_err_t motor_controller_init(void) {
+    CHECK_ESP(hal_motor_init(), TAG, "HAL Motor Init Failed");
+    
+    load_speed_from_nvs();
+    motor_ctx.state = MOTOR_STATE_IDLE;
+    motor_ctx.system_enabled = false;
+
+    // Level 10 Hardening: Register to Decoupled Event Bus
+    CHECK_ESP(esp_event_handler_instance_register(SYS_EVENT_BASE, ESP_EVENT_ANY_ID, motor_event_handler, NULL, NULL),
+              TAG, "Event Handler Register Failed");
+
+    BaseType_t xRet = xTaskCreate(motor_task, "motor_task", 2048, NULL, 5, &motor_ctx.task_handle);
+    if (xRet != pdPASS) {
+        ESP_LOGE(TAG, "Task Create Failed");
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
 }
 
 void motor_controller_update_speed(uint8_t speed_code) {

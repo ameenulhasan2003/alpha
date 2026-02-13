@@ -20,13 +20,6 @@
 esp_err_t audio_manager_init(void);
 
 /**
- * @brief Handle system events dispatched by the System Controller.
- * 
- * @param evt Pointer to the event to process. Checked with configASSERT.
- */
-void audio_manager_handle_event(sys_event_t *evt);
-
-/**
  * @brief Prepare the system for writing a new audio file (re-opening in WB mode).
  * 
  * @return ESP_OK on success, ESP_FAIL if file could not be created.

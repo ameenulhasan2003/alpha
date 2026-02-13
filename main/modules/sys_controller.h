@@ -7,7 +7,11 @@
 #define SYS_CONTROLLER_H
 
 #include "esp_err.h"
+#include "esp_event.h"
 #include "common/common_types.h"
+
+// Level 10 Hardening: Event Base Declaration
+ESP_EVENT_DECLARE_BASE(SYS_EVENT_BASE);
 
 /**
  * @brief Initialize the System Controller.

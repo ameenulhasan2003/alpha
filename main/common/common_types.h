@@ -21,4 +21,15 @@ typedef struct {
     uint32_t len;
 } sys_event_t;
 
+/**
+ * @brief System Diagnostic structure for level 10 hardening.
+ * Stored in RTC memory to survive software resets.
+ */
+typedef struct {
+    uint32_t magic;         // 0xDEADBEEF for validation
+    uint32_t reset_reason;  // esp_reset_reason_t
+    esp_err_t last_error;   // Last recorded fatal error
+    uint32_t uptime_ms;     // Uptime at point of failure
+} sys_diag_t;
+
 #endif // COMMON_TYPES_H

@@ -24,15 +24,6 @@
 esp_err_t motor_controller_init(void);
 
 /**
- * @brief Handle system events dispatched by the System Controller.
- * 
- * Manages motor start/stop based on switch events and timeout events.
- * 
- * @param evt Pointer to the system event.
- */
-void motor_controller_handle_event(sys_event_t *evt);
-
-/**
  * @brief Update and persist the motor speed.
  * 
  * @param speed_code 1 for Fast, 2 for Slow. Other values are ignored.
