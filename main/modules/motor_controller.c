@@ -1,0 +1,112 @@
+#include "motor_controller.h"
+#include "hal/hal_motor.h"
+#include "config/system_config.h"
+#include "common/error_defs.h"
+#include "modules/sys_controller.h"
+#include "nvs_flash.h"
+#include "nvs.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+static const char *TAG = "MOTOR_CTRL";
+
+typedef enum {
+    MOTOR_STATE_IDLE,
+    MOTOR_STATE_RUNNING
+} motor_state_t;
+
+static struct {
+    motor_state_t state;
+    uint32_t current_duty;
+    int64_t start_time;
+    bool system_enabled;
+} motor_ctx;
+
+static void load_speed_from_nvs(void) {
+    nvs_handle_t nvs;
+    if (nvs_open("motor", NVS_READONLY, &nvs) == ESP_OK) {
+        if (nvs_get_u32(nvs, "speed", &motor_ctx.current_duty) != ESP_OK) {
+            motor_ctx.current_duty = MOTOR_SLOW_DUTY; // Default
+        }
+        nvs_close(nvs);
+    } else {
+        motor_ctx.current_duty = MOTOR_SLOW_DUTY;
+    }
+    ESP_LOGI(TAG, "Motor Duty Loaded: %lu", motor_ctx.current_duty);
+}
+
+static void save_speed_to_nvs(uint32_t duty) {
+    nvs_handle_t nvs;
+    if (nvs_open("motor", NVS_READWRITE, &nvs) == ESP_OK) {
+        nvs_set_u32(nvs, "speed", duty);
+        nvs_commit(nvs);
+        nvs_close(nvs);
+    }
+}
+
+static void motor_task(void *arg) {
+    while (1) {
+        if (motor_ctx.state == MOTOR_STATE_RUNNING) {
+            int64_t now = esp_timer_get_time() / 1000;
+            if (now - motor_ctx.start_time > MOTOR_RUN_TIME_MS) {
+                // Prevent race: Send event instead of modifying state directly
+                sys_event_t evt = { .id = SYS_EVENT_MOTOR_TIMEOUT };
+                sys_controller_send_event(&evt);
+                
+                // Wait for state to change to avoid spamming events
+                vTaskDelay(pdMS_TO_TICKS(100)); 
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
+
+esp_err_t motor_controller_init(void) {
+    CHECK_ESP(hal_motor_init(), TAG, "HAL Motor Init Failed");
+    
+    // Initialize NVS if not already done in main, but safe to call
+    // Assuming main calls nvs_flash_init()
+    
+    load_speed_from_nvs();
+    motor_ctx.state = MOTOR_STATE_IDLE;
+    motor_ctx.system_enabled = false;
+
+    xTaskCreate(motor_task, "motor_task", 2048, NULL, 5, NULL);
+    return ESP_OK;
+}
+
+void motor_controller_handle_event(sys_event_t *evt) {
+    switch (evt->id) {
+        case SYS_EVENT_SWITCH_ON:
+            motor_ctx.system_enabled = true;
+            motor_ctx.state = MOTOR_STATE_RUNNING;
+            motor_ctx.start_time = esp_timer_get_time() / 1000;
+            hal_motor_set_speed(motor_ctx.current_duty);
+            ESP_LOGI(TAG, "Motor START");
+            break;
+
+        case SYS_EVENT_SWITCH_OFF:
+        case SYS_EVENT_MOTOR_TIMEOUT:
+            motor_ctx.system_enabled = false;
+            motor_ctx.state = MOTOR_STATE_IDLE;
+            hal_motor_stop();
+            ESP_LOGI(TAG, "Motor STOP");
+            break;
+            
+        default:
+            break;
+    }
+}
+
+void motor_controller_update_speed(uint8_t speed_code) {
+    uint32_t new_duty = motor_ctx.current_duty;
+    if (speed_code == 1) new_duty = MOTOR_FAST_DUTY;
+    else if (speed_code == 2) new_duty = MOTOR_SLOW_DUTY;
+    
+    if (new_duty != motor_ctx.current_duty) {
+        motor_ctx.current_duty = new_duty;
+        save_speed_to_nvs(new_duty);
+        ESP_LOGI(TAG, "Motor Speed Updated: %lu", new_duty);
+    }
+}

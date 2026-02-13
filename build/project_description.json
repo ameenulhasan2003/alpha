@@ -1,7 +1,7 @@
 {
     "version":            "1.1",
     "project_name":       "hello_idf",
-    "project_version":    "v5.3.1-dirty",
+    "project_version":    "20c2766-dirty",
     "project_path":       "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf",
     "idf_path":           "C:/Espressif/frameworks/esp-idf-v5.3.1",
     "build_dir":          "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build",
@@ -1205,12 +1205,12 @@
             "dir": "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main",
             "type": "LIBRARY",
             "lib": "__idf_main",
-            "reqs": [ "bt", "nvs_flash", "driver", "joltwallet__littlefs" ],
+            "reqs": [ "bt", "nvs_flash", "driver", "joltwallet__littlefs", "espressif__led_strip", "esp_timer" ],
             "priv_reqs": [ "espressif__led_strip", "joltwallet__littlefs" ],
             "managed_reqs": [],
             "managed_priv_reqs": [ "espressif__led_strip", "joltwallet__littlefs" ],
             "file": "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/esp-idf/main/libmain.a",
-            "sources": [ "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/main.c" ],
+            "sources": [ "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/main.c", "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/hal/hal_gpio.c", "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/hal/hal_i2s.c", "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/hal/hal_motor.c", "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/hal/hal_led.c", "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/modules/sys_controller.c", "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/modules/switch_driver.c", "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/modules/audio_manager.c", "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/modules/motor_controller.c", "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main/modules/ble_service.c" ],
             "include_dirs": [ "." ]
         },
         "mbedtls": {
@@ -2832,7 +2832,7 @@
             "prefix": "idf",
             "dir": "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/main",
             "lib": "__idf_main",
-            "reqs": [ "bt", "nvs_flash", "driver", "joltwallet__littlefs" ],
+            "reqs": [ "bt", "nvs_flash", "driver", "joltwallet__littlefs", "espressif__led_strip", "esp_timer" ],
             "priv_reqs": [ "espressif__led_strip", "joltwallet__littlefs" ],
             "managed_reqs": [],
             "managed_priv_reqs": [ "espressif__led_strip", "joltwallet__littlefs" ],
