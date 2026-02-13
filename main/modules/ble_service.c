@@ -12,8 +12,17 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include <string.h>
+#include "esp_task_wdt.h"
+#include "esp_timer.h"
 
 static const char *TAG = "BLE_SVC";
+
+// Protocol Constants
+#define PKT_TYPE_AUDIO      0x01
+#define PKT_TYPE_MOTOR      0x03
+#define WAV_HEADER_SIG_R    'R'
+#define WAV_HEADER_SIG_I    'I'
+#define WAV_HEADER_SIZE     44
 
 // Packet Structure corresponding to Client Protocol
 typedef struct {
@@ -23,6 +32,7 @@ typedef struct {
 } ble_packet_t;
 
 static QueueHandle_t ble_queue = NULL;
+static TaskHandle_t ble_task_handle = NULL;
 static esp_ble_adv_params_t adv_params = {
     .adv_int_min = 0x20,
     .adv_int_max = 0x40,
@@ -33,30 +43,53 @@ static esp_ble_adv_params_t adv_params = {
 
 static void ble_process_task(void *arg) {
     ble_packet_t pkt;
+    uint32_t last_audio_rx_ms = 0;
+    bool is_uploading = false;
+    
+    // Subscribe to Watchdog
+    esp_task_wdt_add(NULL);
+    
     while (1) {
-        if (xQueueReceive(ble_queue, &pkt, portMAX_DELAY)) {
+        esp_task_wdt_reset();
+        
+        if (xQueueReceive(ble_queue, &pkt, pdMS_TO_TICKS(1000))) {
             
-            // 0x01: Audio Data
-            if (pkt.type == 0x01) {
-                if (pkt.len > 44 && pkt.data[0] == 'R' && pkt.data[1] == 'I') {
+            // Audio Data
+            if (pkt.type == PKT_TYPE_AUDIO) {
+                last_audio_rx_ms = esp_timer_get_time() / 1000;
+                is_uploading = true;
+
+                if (pkt.len > WAV_HEADER_SIZE && pkt.data[0] == WAV_HEADER_SIG_R && pkt.data[1] == WAV_HEADER_SIG_I) {
                     // New WAV Header - Start
                     ESP_LOGI(TAG, "Audio Upload START");
                     audio_manager_prepare_write();
-                    audio_manager_write_chunk(pkt.data + 44, pkt.len - 44);
+                    audio_manager_write_chunk(pkt.data + WAV_HEADER_SIZE, pkt.len - WAV_HEADER_SIZE);
                 } else {
                     // Continuation
                     audio_manager_write_chunk(pkt.data, pkt.len);
                 }
             }
             
-            // 0x03: Motor Command
-            else if (pkt.type == 0x03) {
-                // Finish audio write if we were writing
-                audio_manager_finish_write(); 
+            // Motor Command
+            else if (pkt.type == PKT_TYPE_MOTOR) {
+                if (is_uploading) {
+                    audio_manager_finish_write();
+                    is_uploading = false;
+                }
                 
                 if (pkt.len > 0) {
                     uint8_t speed_code = pkt.data[0];
                     motor_controller_update_speed(speed_code);
+                }
+            }
+        } else {
+            // Check for upload timeout
+            if (is_uploading) {
+                uint32_t now = esp_timer_get_time() / 1000;
+                if (now - last_audio_rx_ms > 5000) { // 5 second timeout
+                    ESP_LOGW(TAG, "Audio Upload TIMEOUT - Closing file");
+                    audio_manager_finish_write();
+                    is_uploading = false;
                 }
             }
         }
@@ -99,7 +132,11 @@ static void gatts_cb(esp_gatts_cb_event_t e, esp_gatt_if_t i, esp_ble_gatts_cb_p
             break;
             
         case ESP_GATTS_DISCONNECT_EVT:
-            ESP_LOGI(TAG, "Client Disconnected");
+            ESP_LOGI(TAG, "Client Disconnected - Triggering Cleanup");
+            // Send empty motor packet to trigger is_uploading cleanup in task
+            ble_packet_t cleanup_pkt = { .type = PKT_TYPE_MOTOR, .len = 0 };
+            xQueueSend(ble_queue, &cleanup_pkt, 0);
+            
             esp_ble_gap_start_advertising(&adv_params);
             break;
         
@@ -121,6 +158,7 @@ esp_err_t ble_service_init(void) {
     esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
     
     esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
+    
     CHECK_ESP(esp_bt_controller_init(&bt_cfg), TAG, "BT Controller Init Failed");
     CHECK_ESP(esp_bt_controller_enable(ESP_BT_MODE_BLE), TAG, "BT Enable Failed");
     CHECK_ESP(esp_bluedroid_init(), TAG, "Bluedroid Init Failed");
@@ -137,9 +175,10 @@ esp_err_t ble_service_init(void) {
     
     // Create Task and Queue
     ble_queue = xQueueCreate(8, sizeof(ble_packet_t));
-    CHECK_NULL(ble_queue, TAG, "BLE Queue Create Failed");
+    if (ble_queue == NULL) return ESP_ERR_NO_MEM;
     
-    xTaskCreate(ble_process_task, "ble_proc", 4096, NULL, 6, NULL);
+    BaseType_t xRet = xTaskCreate(ble_process_task, "ble_proc", 4096, NULL, 6, &ble_task_handle);
+    if (xRet != pdPASS) return ESP_ERR_NO_MEM;
     
     return ESP_OK;
 }

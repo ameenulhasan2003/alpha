@@ -1,5 +1,6 @@
 #include "switch_driver.h"
 #include "hal/hal_gpio.h"
+#include "config/system_config.h"
 #include "modules/sys_controller.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -27,7 +28,7 @@ static void switch_task(void *arg)
             last_state = current_state;
         }
         
-        vTaskDelay(pdMS_TO_TICKS(50)); // Debounce
+        vTaskDelay(pdMS_TO_TICKS(SWITCH_DEBOUNCE_MS)); // Industrial Debounce
     }
 }
 

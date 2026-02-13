@@ -11,7 +11,8 @@ typedef enum {
     SYS_EVENT_SWITCH_OFF,
     SYS_EVENT_BLE_DATA_AUDIO,
     SYS_EVENT_BLE_DATA_MOTOR,
-    SYS_EVENT_MOTOR_TIMEOUT
+    SYS_EVENT_MOTOR_TIMEOUT,
+    SYS_EVENT_POWER_OFF
 } sys_event_id_t;
 
 typedef struct {

@@ -1,3 +1,8 @@
+/**
+ * @file sys_controller.h
+ * @brief Central event dispatcher and system health monitoring.
+ */
+
 #ifndef SYS_CONTROLLER_H
 #define SYS_CONTROLLER_H
 
@@ -5,16 +10,39 @@
 #include "common/common_types.h"
 
 /**
- * @brief Initialize System Controller, Queues, and Dependency Modules
- * @return ESP_OK on success
+ * @brief Initialize the System Controller.
+ * 
+ * Creates the main event queue, starts the system task, and initializes
+ * all downstream modules (Audio, Motor).
+ * 
+ * @return 
+ *    - ESP_OK: Success
+ *    - ESP_ERR_NO_MEM: Queue or Task creation failed
+ *    - Others: Error from sub-module initialization
  */
 esp_err_t sys_controller_init(void);
 
 /**
- * @brief Send an event to the System Controller Queue
- * @param evt Pointer to event structure (copied to queue)
- * @return ESP_OK on success
+ * @brief Asynchronously send an event to the system controller.
+ * 
+ * This function is thread-safe and can be called from any task or ISR
+ * (though currently optimized for tasks).
+ * 
+ * @param evt Pointer to the event structure to be dispatched.
+ * @return 
+ *    - ESP_OK: Event queued successfully
+ *    - ESP_FAIL: Queue full or not initialized
  */
 esp_err_t sys_controller_send_event(const sys_event_t *evt);
+
+/**
+ * @brief Enter a safe "Halt" state after a fatal error.
+ * 
+ * Logs the reason, stops critical tasks (if possible), and enters an 
+ * infinite loop or performs a delayed reboot.
+ * 
+ * @param reason The error code that caused the fatal failure.
+ */
+void sys_controller_halt(esp_err_t reason);
 
 #endif // SYS_CONTROLLER_H

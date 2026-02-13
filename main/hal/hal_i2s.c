@@ -15,7 +15,7 @@ esp_err_t hal_i2s_init(void)
         .communication_format = I2S_COMM_FORMAT_STAND_I2S,
         .dma_buf_count = 8,
         .dma_buf_len = 1024,
-        .use_apll = true,
+        .use_apll = false,
         .tx_desc_auto_clear = true
     };
 

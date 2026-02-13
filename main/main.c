@@ -63,24 +63,48 @@ void app_main(void)
     ESP_LOGI(TAG, "Booting...");
 
     // 1. Initialize NVS (Required for WiFi/BT and Persistence)
-    esp_err_t ret = nvs_flash_init();
-    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        CHECK_ESP(nvs_flash_erase(), TAG, "NVS Erase Failed");
+    esp_err_t ret = ESP_OK;
+    int nvs_retries = 3;
+    while (nvs_retries-- > 0) {
         ret = nvs_flash_init();
+        if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+            ESP_LOGW(TAG, "NVS Erase/Init Required...");
+            if (nvs_flash_erase() != ESP_OK) continue;
+            ret = nvs_flash_init();
+        }
+        if (ret == ESP_OK) break;
+        vTaskDelay(pdMS_TO_TICKS(100)); // Wait before retry
     }
-    CHECK_ESP(ret, TAG, "NVS Init Failed");
+    
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "FATAL: NVS Init Failed after retries (%s)", esp_err_to_name(ret));
+        sys_controller_halt(ret);
+    }
+    ESP_LOGI(TAG, "NVS Initialized");
 
     // 2. Initialize Filesystem
     init_filesystem();
 
     // 3. Initialize System Controller (and downstream modules: Audio, Motor)
-    CHECK_ESP(sys_controller_init(), TAG, "System Controller Init Failed");
+    ret = sys_controller_init();
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "FATAL: System Controller Init Failed (%s)", esp_err_to_name(ret));
+        sys_controller_halt(ret);
+    }
 
     // 4. Initialize Inputs (Switch)
-    CHECK_ESP(switch_driver_init(), TAG, "Switch Driver Init Failed");
+    ret = switch_driver_init();
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "FATAL: Switch Driver Init Failed (%s)", esp_err_to_name(ret));
+        sys_controller_halt(ret);
+    }
 
     // 5. Initialize BLE
-    CHECK_ESP(ble_service_init(), TAG, "BLE Service Init Failed");
+    ret = ble_service_init();
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "FATAL: BLE Service Init Failed (%s)", esp_err_to_name(ret));
+        sys_controller_halt(ret);
+    }
 
     ESP_LOGI(TAG, "System READY");
 }

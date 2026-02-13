@@ -8,6 +8,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_task_wdt.h"
 
 static const char *TAG = "MOTOR_CTRL";
 
@@ -16,11 +17,17 @@ typedef enum {
     MOTOR_STATE_RUNNING
 } motor_state_t;
 
+typedef enum {
+    MOTOR_SPEED_SLOW,
+    MOTOR_SPEED_FAST
+} motor_speed_t;
+
 static struct {
     motor_state_t state;
     uint32_t current_duty;
     int64_t start_time;
     bool system_enabled;
+    TaskHandle_t task_handle;
 } motor_ctx;
 
 static void load_speed_from_nvs(void) {
@@ -46,7 +53,11 @@ static void save_speed_to_nvs(uint32_t duty) {
 }
 
 static void motor_task(void *arg) {
+    // Subscribe to Watchdog
+    esp_task_wdt_add(NULL);
+    
     while (1) {
+        esp_task_wdt_reset();
         if (motor_ctx.state == MOTOR_STATE_RUNNING) {
             int64_t now = esp_timer_get_time() / 1000;
             if (now - motor_ctx.start_time > MOTOR_RUN_TIME_MS) {
@@ -65,18 +76,20 @@ static void motor_task(void *arg) {
 esp_err_t motor_controller_init(void) {
     CHECK_ESP(hal_motor_init(), TAG, "HAL Motor Init Failed");
     
-    // Initialize NVS if not already done in main, but safe to call
-    // Assuming main calls nvs_flash_init()
-    
     load_speed_from_nvs();
     motor_ctx.state = MOTOR_STATE_IDLE;
     motor_ctx.system_enabled = false;
 
-    xTaskCreate(motor_task, "motor_task", 2048, NULL, 5, NULL);
+    BaseType_t xRet = xTaskCreate(motor_task, "motor_task", 2048, NULL, 5, &motor_ctx.task_handle);
+    if (xRet != pdPASS) {
+        ESP_LOGE(TAG, "Task Create Failed");
+        return ESP_ERR_NO_MEM;
+    }
     return ESP_OK;
 }
 
 void motor_controller_handle_event(sys_event_t *evt) {
+    configASSERT(evt != NULL);
     switch (evt->id) {
         case SYS_EVENT_SWITCH_ON:
             motor_ctx.system_enabled = true;
@@ -101,6 +114,8 @@ void motor_controller_handle_event(sys_event_t *evt) {
 
 void motor_controller_update_speed(uint8_t speed_code) {
     uint32_t new_duty = motor_ctx.current_duty;
+    
+    // speed_code 1 -> Fast, 2 -> Slow (Matching Protocol)
     if (speed_code == 1) new_duty = MOTOR_FAST_DUTY;
     else if (speed_code == 2) new_duty = MOTOR_SLOW_DUTY;
     

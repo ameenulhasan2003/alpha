@@ -11,6 +11,7 @@
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 #include "esp_log.h"
+#include "esp_task_wdt.h"
 
 static const char *TAG = "AUDIO_MGR";
 
@@ -19,7 +20,6 @@ typedef enum {
     AUDIO_STATE_PLAYING,
     AUDIO_STATE_RX_WRITE
 } audio_state_t;
-
 static struct {
     audio_state_t state;
     FILE *file;
@@ -27,6 +27,7 @@ static struct {
     int32_t vu_level;
     bool system_enabled;
     bool request_rewind;
+    TaskHandle_t task_handle;
 } audio_ctx;
 
 // VU Meter Helpers
@@ -72,7 +73,11 @@ static void process_vu(int16_t *samples, size_t count) {
 static void audio_task(void *arg) {
     int16_t buf[256];
     
+    // Subscribe to Watchdog
+    esp_task_wdt_add(NULL);
+    
     while (1) {
+        esp_task_wdt_reset();
         xSemaphoreTake(audio_ctx.mutex, portMAX_DELAY);
         
         // State Machine
@@ -90,6 +95,12 @@ static void audio_task(void *arg) {
         }
 
         // Read File
+        if (!audio_ctx.file) {
+            xSemaphoreGive(audio_ctx.mutex);
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+
         size_t read_len = fread(buf, sizeof(int16_t), 256, audio_ctx.file);
         
         if (read_len == 0) {
@@ -102,7 +113,7 @@ static void audio_task(void *arg) {
 
         // Process Audio (Gain + Clip)
         for (size_t i = 0; i < read_len; i++) {
-            int32_t val = buf[i] * AUDIO_GAIN_DEFAULT;
+            int32_t val = (int32_t)buf[i] * AUDIO_GAIN_DEFAULT;
             if (val > 32767) val = 32767;
             if (val < -32768) val = -32768;
             buf[i] = (int16_t)val;
@@ -122,6 +133,8 @@ static void audio_task(void *arg) {
 
 esp_err_t audio_manager_init(void) {
     audio_ctx.mutex = xSemaphoreCreateMutex();
+    CHECK_NULL(audio_ctx.mutex, TAG, "Mutex Create Failed");
+
     audio_ctx.state = AUDIO_STATE_IDLE;
     audio_ctx.file = NULL;
     audio_ctx.vu_level = 0;
@@ -130,19 +143,33 @@ esp_err_t audio_manager_init(void) {
     CHECK_ESP(hal_i2s_init(), TAG, "I2S Init Failed");
     CHECK_ESP(hal_led_init(), TAG, "LED Init Failed");
 
-    // Open file initially
-    audio_ctx.file = fopen(AUDIO_FILE_PATH, "rb");
-    if (audio_ctx.file) {
-        ESP_LOGI(TAG, "Audio file opened");
-    } else {
-        ESP_LOGE(TAG, "Audio file not found: %s", AUDIO_FILE_PATH);
+    // Open file initially with retries
+    int file_retries = 3;
+    while (file_retries-- > 0) {
+        audio_ctx.file = fopen(AUDIO_FILE_PATH, "rb");
+        if (audio_ctx.file) {
+            ESP_LOGI(TAG, "Audio file opened");
+            break;
+        }
+        ESP_LOGW(TAG, "Audio file open failed (retrying %d...): %s", file_retries, AUDIO_FILE_PATH);
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    
+    if (!audio_ctx.file) {
+        ESP_LOGE(TAG, "Audio file not found or inaccessible: %s", AUDIO_FILE_PATH);
     }
 
-    xTaskCreate(audio_task, "audio_task", 4096, NULL, 5, NULL);
+    BaseType_t xRet = xTaskCreate(audio_task, "audio_task", 4096, NULL, 5, &audio_ctx.task_handle);
+    if (xRet != pdPASS) {
+        ESP_LOGE(TAG, "Task Create Failed");
+        return ESP_FAIL;
+    }
+
     return ESP_OK;
 }
 
 void audio_manager_handle_event(sys_event_t *evt) {
+    configASSERT(evt != NULL);
     xSemaphoreTake(audio_ctx.mutex, portMAX_DELAY);
 
     switch (evt->id) {
@@ -178,12 +205,18 @@ esp_err_t audio_manager_prepare_write(void) {
     }
     
     audio_ctx.state = AUDIO_STATE_RX_WRITE;
-    audio_ctx.file = fopen(AUDIO_FILE_PATH, "wb");
+    
+    int write_retries = 3;
+    while (write_retries-- > 0) {
+        audio_ctx.file = fopen(AUDIO_FILE_PATH, "wb");
+        if (audio_ctx.file) break;
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
     
     if (!audio_ctx.file) {
-        ESP_LOGE(TAG, "Failed to open file for writing");
+        ESP_LOGE(TAG, "Failed to open file for writing: %s", AUDIO_FILE_PATH);
         xSemaphoreGive(audio_ctx.mutex);
-        return ESP_FAIL;
+        return ESP_ERR_NOT_FOUND;
     }
     
     xSemaphoreGive(audio_ctx.mutex);
@@ -191,10 +224,14 @@ esp_err_t audio_manager_prepare_write(void) {
 }
 
 void audio_manager_write_chunk(const uint8_t *data, uint32_t len) {
+    configASSERT(data != NULL);
     xSemaphoreTake(audio_ctx.mutex, portMAX_DELAY);
     
     if (audio_ctx.state == AUDIO_STATE_RX_WRITE && audio_ctx.file) {
-        fwrite(data, 1, len, audio_ctx.file);
+        size_t written = fwrite(data, 1, len, audio_ctx.file);
+        if (written != len) {
+            ESP_LOGE(TAG, "File write failed: expected %lu, wrote %zu", len, written);
+        }
     }
     
     xSemaphoreGive(audio_ctx.mutex);
