@@ -28,6 +28,7 @@ static struct {
     int64_t start_time;
     bool system_enabled;
     TaskHandle_t task_handle;
+    SemaphoreHandle_t mutex;
 } motor_ctx;
 
 static void load_speed_from_nvs(void) {
@@ -58,6 +59,7 @@ static void motor_task(void *arg) {
     
     while (1) {
         esp_task_wdt_reset();
+        xSemaphoreTake(motor_ctx.mutex, portMAX_DELAY);
         if (motor_ctx.state == MOTOR_STATE_RUNNING) {
             int64_t now = esp_timer_get_time() / 1000;
             if (now - motor_ctx.start_time > MOTOR_RUN_TIME_MS) {
@@ -69,13 +71,15 @@ static void motor_task(void *arg) {
                 vTaskDelay(pdMS_TO_TICKS(100)); 
             }
         }
+        xSemaphoreGive(motor_ctx.mutex);
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
 
-static void motor_event_handler(void* arg, esp_event_base_t base, int32_t id, void* data) {
-    xSemaphoreTake(NULL, 0); // No mutex needed for simple state here, but for consistency if expanded
-    switch (id) {
+void motor_controller_handle_event(sys_event_t *evt) {
+    configASSERT(evt != NULL);
+    xSemaphoreTake(motor_ctx.mutex, portMAX_DELAY);
+    switch (evt->id) {
         case SYS_EVENT_SWITCH_ON:
             motor_ctx.system_enabled = true;
             motor_ctx.state = MOTOR_STATE_RUNNING;
@@ -93,18 +97,18 @@ static void motor_event_handler(void* arg, esp_event_base_t base, int32_t id, vo
             ESP_LOGI(TAG, "Motor STOP");
             break;
     }
+    xSemaphoreGive(motor_ctx.mutex);
 }
 
 esp_err_t motor_controller_init(void) {
+    motor_ctx.mutex = xSemaphoreCreateMutex();
+    if (!motor_ctx.mutex) return ESP_ERR_NO_MEM;
+
     CHECK_ESP(hal_motor_init(), TAG, "HAL Motor Init Failed");
     
     load_speed_from_nvs();
     motor_ctx.state = MOTOR_STATE_IDLE;
     motor_ctx.system_enabled = false;
-
-    // Level 10 Hardening: Register to Decoupled Event Bus
-    CHECK_ESP(esp_event_handler_instance_register(SYS_EVENT_BASE, ESP_EVENT_ANY_ID, motor_event_handler, NULL, NULL),
-              TAG, "Event Handler Register Failed");
 
     BaseType_t xRet = xTaskCreate(motor_task, "motor_task", 2048, NULL, 5, &motor_ctx.task_handle);
     if (xRet != pdPASS) {
@@ -115,6 +119,7 @@ esp_err_t motor_controller_init(void) {
 }
 
 void motor_controller_update_speed(uint8_t speed_code) {
+    xSemaphoreTake(motor_ctx.mutex, portMAX_DELAY);
     uint32_t new_duty = motor_ctx.current_duty;
     
     // speed_code 1 -> Fast, 2 -> Slow (Matching Protocol)
@@ -126,4 +131,5 @@ void motor_controller_update_speed(uint8_t speed_code) {
         save_speed_to_nvs(new_duty);
         ESP_LOGI(TAG, "Motor Speed Updated: %lu", new_duty);
     }
+    xSemaphoreGive(motor_ctx.mutex);
 }

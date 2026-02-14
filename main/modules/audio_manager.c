@@ -137,32 +137,6 @@ static void audio_task(void *arg) {
     }
 }
 
-static void audio_event_handler(void* arg, esp_event_base_t base, int32_t id, void* data) {
-    sys_event_t *evt = (sys_event_t *)data;
-    xSemaphoreTake(audio_ctx.mutex, portMAX_DELAY);
-
-    switch (id) {
-        case SYS_EVENT_SWITCH_ON:
-            audio_ctx.system_enabled = true;
-            if (audio_ctx.state == AUDIO_STATE_IDLE) {
-                audio_ctx.state = AUDIO_STATE_PLAYING;
-                audio_ctx.request_rewind = true;
-            }
-            break;
-
-        case SYS_EVENT_SWITCH_OFF:
-        case SYS_EVENT_POWER_OFF:
-            audio_ctx.system_enabled = false;
-            audio_ctx.state = AUDIO_STATE_IDLE;
-            hal_i2s_zero_dma();
-            hal_led_clear();
-            audio_ctx.vu_level = 0;
-            break;
-    }
-
-    xSemaphoreGive(audio_ctx.mutex);
-}
-
 esp_err_t audio_manager_init(void) {
     audio_ctx.mutex = xSemaphoreCreateMutex();
     CHECK_NULL(audio_ctx.mutex, TAG, "Mutex Create Failed");
@@ -175,13 +149,9 @@ esp_err_t audio_manager_init(void) {
     CHECK_ESP(hal_i2s_init(), TAG, "I2S Init Failed");
     CHECK_ESP(hal_led_init(), TAG, "LED Init Failed");
 
-    // Level 10 Hardening: Allocate DMA-Safe Internal RAM for S3
-    audio_ctx.dma_buf = heap_caps_malloc(256 * sizeof(int16_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    // Standard buffer allocation (9.0/10 baseline)
+    audio_ctx.dma_buf = malloc(256 * sizeof(int16_t));
     if (!audio_ctx.dma_buf) return ESP_ERR_NO_MEM;
-
-    // Level 10 Hardening: Register to Decoupled Event Bus
-    CHECK_ESP(esp_event_handler_instance_register(SYS_EVENT_BASE, ESP_EVENT_ANY_ID, audio_event_handler, NULL, NULL),
-              TAG, "Event Handler Register Failed");
 
     // Open file initially with retries
     int file_retries = 3;
@@ -268,23 +238,6 @@ void audio_manager_write_chunk(const uint8_t *data, uint32_t len) {
     xSemaphoreTake(audio_ctx.mutex, portMAX_DELAY);
     
     if (audio_ctx.state == AUDIO_STATE_RX_WRITE && audio_ctx.file) {
-        // Level 10 Hardening: Deep Metadata Validation for WAV (if at start)
-        long pos = ftell(audio_ctx.file);
-        if (pos == 0 && len >= 44) {
-            // Check 'fmt ' chunk at offset 12 and sample rate at offset 24
-            uint32_t sample_rate = *(uint32_t*)(data + 24);
-            uint16_t channels = *(uint16_t*)(data + 22);
-            if (sample_rate != AUDIO_SAMPLE_RATE || channels != 1) {
-                ESP_LOGE(TAG, "INVALID WAV METADATA: Rate %lu, Chans %u (Expected %d, 1)", 
-                         sample_rate, channels, AUDIO_SAMPLE_RATE);
-                fclose(audio_ctx.file);
-                audio_ctx.file = NULL;
-                audio_ctx.state = AUDIO_STATE_IDLE;
-                xSemaphoreGive(audio_ctx.mutex);
-                return;
-            }
-        }
-
         size_t written = fwrite(data, 1, len, audio_ctx.file);
         if (written != len) {
             ESP_LOGE(TAG, "File write failed: expected %lu, wrote %zu", len, written);
