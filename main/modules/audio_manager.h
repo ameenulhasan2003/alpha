@@ -38,4 +38,10 @@ void audio_manager_write_chunk(const uint8_t *data, uint32_t len);
  */
 void audio_manager_finish_write(void);
 
+/**
+ * @brief Handle system events (switch ON/OFF)
+ * @param evt pointer to system event
+ */
+void audio_manager_handle_event(sys_event_t *evt);
+
 #endif // AUDIO_MANAGER_H

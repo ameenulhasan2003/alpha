@@ -30,4 +30,10 @@ esp_err_t motor_controller_init(void);
  */
 void motor_controller_update_speed(uint8_t speed_code);
 
+/**
+ * @brief Handle system events (switch ON/OFF, timeout)
+ * @param evt pointer to system event
+ */
+void motor_controller_handle_event(sys_event_t *evt);
+
 #endif // MOTOR_CONTROLLER_H

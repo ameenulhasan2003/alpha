@@ -96,6 +96,9 @@ void motor_controller_handle_event(sys_event_t *evt) {
             hal_motor_stop();
             ESP_LOGI(TAG, "Motor STOP");
             break;
+        
+        default:
+            break;
     }
     xSemaphoreGive(motor_ctx.mutex);
 }
