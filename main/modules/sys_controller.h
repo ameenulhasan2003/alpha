@@ -49,4 +49,11 @@ esp_err_t sys_controller_send_event(const sys_event_t *evt);
  */
 void sys_controller_halt(esp_err_t reason);
 
+/**
+ * @brief Get the current system state.
+ * 
+ * @return Current system state (sys_state_t)
+ */
+sys_state_t sys_controller_get_state(void);
+
 #endif // SYS_CONTROLLER_H

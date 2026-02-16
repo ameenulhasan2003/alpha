@@ -1,3 +1,32 @@
+/**
+ * @file motor_controller.c
+ * @brief Motor Controller - Speed Management and Timeout Monitoring
+ * 
+ * Architecture:
+ * -------------
+ * - Task Details: motor_task, Priority 5, Stack 2048 bytes
+ * - Role: Motor timeout monitoring, event handling
+ * 
+ * Mutex Ownership:
+ * ----------------
+ * - motor_ctx.mutex protects: state, current_duty, start_time, system_enabled
+ * - Taken in: event handlers, speed updates, timeout checks
+ * 
+ * NVS Persistence:
+ * ----------------
+ * - Namespace: "motor"
+ * - Key: "speed"
+ * - Value: current_duty (uint32_t)
+ * - Saved on every speed change
+ * 
+ * Timeout Mechanism:
+ * ------------------
+ * - motor_task polls every 20ms
+ * - Checks elapsed time against MOTOR_RUN_TIME_MS (1000ms)
+ * - Sends SYS_EVENT_MOTOR_TIMEOUT to sys_controller
+ * - Waits 100ms after sending event to avoid spam
+ */
+
 #include "motor_controller.h"
 #include "hal/hal_motor.h"
 #include "config/system_config.h"

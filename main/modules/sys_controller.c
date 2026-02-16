@@ -1,3 +1,27 @@
+/**
+ * @file sys_controller.c
+ * @brief System Controller - Central Event Dispatcher and Health Monitor
+ * 
+ * Architecture:
+ * -------------
+ * - Queue Ownership: sys_queue (10 events) owned by sys_controller
+ * - Task Details: sys_task, Priority 5, Stack 4096 bytes
+ * - Role: Event dispatching, system health monitoring, state management
+ * 
+ * Concurrency:
+ * ------------
+ * - sys_queue is thread-safe, accessed from multiple tasks
+ * - State transitions only performed by sys_controller
+ * - Events dispatched to audio_manager and motor_controller
+ * 
+ * State Machine:
+ * --------------
+ * - BOOT -> READY: After successful initialization
+ * - READY -> ACTIVE: On first SWITCH_ON event
+ * - ACTIVE -> READY: On SWITCH_OFF event (implicit via module behavior)
+ * - ANY -> HALT: On fatal error
+ */
+
 #include "sys_controller.h"
 #include "modules/audio_manager.h"
 #include "modules/motor_controller.h"
@@ -18,6 +42,7 @@ static const char *TAG = "SYS_CTRL";
 static QueueHandle_t sys_queue = NULL;
 static TaskHandle_t sys_task_handle = NULL;
 static uint32_t last_mem_log_ms = 0;
+static sys_state_t current_state = SYS_STATE_BOOT;
 
 static void log_system_health(void) {
     uint32_t free = esp_get_free_heap_size();
@@ -41,6 +66,16 @@ static void sys_task(void *arg) {
 
         if (xQueueReceive(sys_queue, &evt, pdMS_TO_TICKS(1000))) {
             ESP_LOGI(TAG, "Event Received: %d", evt.id);
+            
+            // State transition logging
+            if (evt.id == SYS_EVENT_SWITCH_ON && current_state == SYS_STATE_READY) {
+                current_state = SYS_STATE_ACTIVE;
+                ESP_LOGI(TAG, "State Transition: READY -> ACTIVE");
+            } else if (evt.id == SYS_EVENT_SWITCH_OFF && current_state == SYS_STATE_ACTIVE) {
+                current_state = SYS_STATE_READY;
+                ESP_LOGI(TAG, "State Transition: ACTIVE -> READY");
+            }
+            
             audio_manager_handle_event(&evt);
             motor_controller_handle_event(&evt);
         }
@@ -60,6 +95,10 @@ esp_err_t sys_controller_init(void) {
         return ESP_ERR_NO_MEM;
     }
     
+    // State transition: BOOT -> READY
+    current_state = SYS_STATE_READY;
+    ESP_LOGI(TAG, "State Transition: BOOT -> READY");
+    
     return ESP_OK;
 }
 
@@ -74,6 +113,9 @@ esp_err_t sys_controller_send_event(const sys_event_t *evt) {
 }
 
 void sys_controller_halt(esp_err_t reason) {
+    // State transition: ANY -> HALT
+    current_state = SYS_STATE_HALT;
+    ESP_LOGE(TAG, "State Transition: -> HALT");
     ESP_LOGE(TAG, "FATAL SYSTEM HALT: %s (%d)", esp_err_to_name(reason), reason);
 
     // Industrial safety: Bring motors and audio to a safe state
@@ -85,4 +127,8 @@ void sys_controller_halt(esp_err_t reason) {
     ESP_LOGE(TAG, "System will reboot in 5 seconds...");
     vTaskDelay(pdMS_TO_TICKS(5000));
     esp_restart();
+}
+
+sys_state_t sys_controller_get_state(void) {
+    return current_state;
 }

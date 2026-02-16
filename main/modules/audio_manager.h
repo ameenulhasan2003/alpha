@@ -1,6 +1,34 @@
 /**
  * @file audio_manager.h
- * @brief High-level management of audio playback, recording, and VU meter logic.
+ * @brief Audio playback, VU meter, and file management.
+ * 
+ * Audio State Machine:
+ * --------------------
+ * States:
+ *   - AUDIO_STATE_IDLE: No playback, system disabled
+ *   - AUDIO_STATE_PLAYING: Active playback with VU meter
+ *   - AUDIO_STATE_RX_WRITE: Receiving audio data from BLE
+ * 
+ * Transitions:
+ *   IDLE -> PLAYING: On SWITCH_ON event
+ *   PLAYING -> IDLE: On SWITCH_OFF event
+ *   IDLE/PLAYING -> RX_WRITE: On audio_manager_prepare_write()
+ *   RX_WRITE -> IDLE/PLAYING: On audio_manager_finish_write()
+ * 
+ * Buffer Management:
+ * ------------------
+ *   - DMA buffer: 256 samples (512 bytes), allocated once with malloc()
+ *   - Never freed, owned by audio_manager
+ * 
+ * Concurrency:
+ * ------------
+ *   - audio_ctx.mutex protects: file handle, state, VU level, system_enabled
+ *   - Mutex taken in event handlers and file operations
+ * 
+ * File Handle:
+ * ------------
+ *   - Single FILE* for read OR write, never both
+ *   - Closed and reopened when switching modes
  */
 
 #ifndef AUDIO_MANAGER_H

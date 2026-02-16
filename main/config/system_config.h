@@ -5,6 +5,59 @@
 #include "driver/gpio.h"
 #include "driver/i2s.h"
 
+/* ================= SYSTEM ARCHITECTURE ================= */
+
+/**
+ * @section Task Model
+ * 
+ * The system consists of 4 FreeRTOS tasks:
+ * 
+ * 1. sys_task (sys_controller)
+ *    - Priority: 5
+ *    - Stack: 4096 bytes
+ *    - Role: Event dispatcher, system health monitoring, state management
+ *    - Blocks on: sys_queue (1000ms timeout)
+ * 
+ * 2. audio_task (audio_manager)
+ *    - Priority: 5
+ *    - Stack: 4096 bytes
+ *    - Role: Audio playback loop, VU meter processing, LED visualization
+ *    - Blocks on: audio_ctx.mutex, fread()
+ * 
+ * 3. motor_task (motor_controller)
+ *    - Priority: 5
+ *    - Stack: 2048 bytes
+ *    - Role: Motor timeout monitoring
+ *    - Blocks on: vTaskDelay(20ms)
+ * 
+ * 4. ble_proc (ble_service)
+ *    - Priority: 6 (highest)
+ *    - Stack: 4096 bytes
+ *    - Role: BLE packet processing, audio upload coordination, motor command routing
+ *    - Blocks on: ble_queue (1000ms timeout)
+ * 
+ * @section Concurrency Primitives
+ * 
+ * Queues:
+ *   - sys_queue: 10 events (sys_event_t), owned by sys_controller
+ *   - ble_queue: 8 packets (ble_packet_t), owned by ble_service
+ * 
+ * Mutexes:
+ *   - audio_ctx.mutex: Protects audio context (file, state, VU level)
+ *   - motor_ctx.mutex: Protects motor context (state, duty, start_time)
+ * 
+ * ISR Context:
+ *   - GATTS callbacks write to ble_queue (from Bluetooth stack ISR)
+ *   - GPIO ISR (switch) sends events to sys_queue
+ * 
+ * @section Memory Allocation
+ * 
+ * All buffers allocated once at init, never freed:
+ *   - Audio DMA buffer: 512 bytes (256 samples × 2 bytes)
+ *   - BLE packet buffer: 515 bytes (type + len + 512 data), stack-allocated
+ *   - Queue storage: Managed by FreeRTOS
+ */
+
 /* ================= CONFIGURATION & CONSTANTS ================= */
 
 /**

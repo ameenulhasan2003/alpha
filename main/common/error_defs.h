@@ -2,6 +2,28 @@
 #define ERROR_DEFS_H
 
 #include "esp_log.h"
+/**
+ * @file error_defs.h
+ * @brief Error handling macros and error escalation strategy.
+ * 
+ * Error Handling Strategy:
+ * ------------------------
+ * 
+ * Fatal Errors (Init Failures):
+ *   - NVS init failure, queue creation failure, task creation failure
+ *   - Action: Call sys_controller_halt() -> log error -> reboot after 5s
+ *   - Rationale: System cannot operate without these resources
+ * 
+ * Runtime Errors (Operational):
+ *   - Queue full, file I/O errors, BLE packet drops
+ *   - Action: Log warning (ESP_LOGW), continue operation
+ *   - Rationale: Transient errors, system can recover
+ * 
+ * Hardware Errors (Peripheral):
+ *   - I2S underrun, GPIO configuration issues
+ *   - Action: Log error (ESP_LOGE), best-effort operation
+ *   - Rationale: Logged for debugging, not escalated
+ */
 #include "esp_err.h"
 
 // Uniform Error Check Macros (Now with automatic return/fail-fast)

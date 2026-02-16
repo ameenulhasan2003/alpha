@@ -1,3 +1,39 @@
+/**
+ * @file audio_manager.c
+ * @brief Audio Manager - Playback, VU Meter, and File Management
+ * 
+ * Architecture:
+ * -------------
+ * - Task Details: audio_task, Priority 5, Stack 4096 bytes
+ * - Role: Audio playback loop, VU meter processing, LED visualization
+ * 
+ * Mutex Ownership:
+ * ----------------
+ * - audio_ctx.mutex protects all audio context access
+ * - Taken in: event handlers, file operations, playback loop
+ * - Never held across blocking operations (except fread)
+ * 
+ * Buffer Ownership:
+ * -----------------
+ * - audio_ctx.dma_buf: 256 samples (512 bytes)
+ * - Allocated once in audio_manager_init() with malloc()
+ * - Never freed (owned for lifetime of application)
+ * - Used for I2S DMA transfers
+ * 
+ * VU Processing:
+ * --------------
+ * - Attack factor: 6 (fast rise)
+ * - Decay factor: 2 (slow fall)
+ * - Max value: 32767 (int16_t max)
+ * - Scaling: Average amplitude × 5
+ * 
+ * LED Mapping:
+ * ------------
+ * - 4 LEDs total
+ * - 0-50%: Green LEDs
+ * - 50-100%: Red LEDs
+ */
+
 #include "audio_manager.h"
 #include "hal/hal_i2s.h"
 #include "hal/hal_led.h"
@@ -7,6 +43,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/semphr.h"
@@ -15,6 +52,13 @@
 #include "esp_heap_caps.h"
 
 static const char *TAG = "AUDIO_MGR";
+
+// Buffer size constant
+#define AUDIO_DMA_BUFFER_SAMPLES 256
+// Synchronization: Delay LEDs to match I2S DMA Latency 
+// Latency = (8 buffers * 1024 bytes) / (2 bytes/sample * 8000 samples/sec) = 0.512s
+// Num Chunks to delay = 0.512s / (256 samples / 8000 samples/sec) = 16 chunks
+#define VU_SYNC_DELAY_CHUNKS 16
 
 typedef enum {
     AUDIO_STATE_IDLE,
@@ -30,6 +74,9 @@ static struct {
     bool request_rewind;
     TaskHandle_t task_handle;
     int16_t *dma_buf;
+    // Sync History
+    int32_t vu_history[VU_SYNC_DELAY_CHUNKS];
+    uint8_t vu_history_idx;
 } audio_ctx;
 
 // VU Meter Helpers
@@ -53,8 +100,14 @@ static void process_vu(int16_t *samples, size_t count) {
     if (audio_ctx.vu_level < 0) audio_ctx.vu_level = 0;
     if (audio_ctx.vu_level > VU_MAX_VAL) audio_ctx.vu_level = VU_MAX_VAL;
 
+    // Synchronization: Apply delay via ring buffer
+    audio_ctx.vu_history[audio_ctx.vu_history_idx] = audio_ctx.vu_level;
+    audio_ctx.vu_history_idx = (audio_ctx.vu_history_idx + 1) % VU_SYNC_DELAY_CHUNKS;
+    
+    int32_t delayed_vu = audio_ctx.vu_history[audio_ctx.vu_history_idx];
+
     // LED Update
-    int leds_lit = (audio_ctx.vu_level * LED_COUNT) / VU_MAX_VAL;
+    int leds_lit = (delayed_vu * LED_COUNT) / VU_MAX_VAL;
     static int last_leds = -1;
     
     if (leds_lit != last_leds) {
@@ -73,11 +126,8 @@ static void process_vu(int16_t *samples, size_t count) {
 }
 
 static void audio_task(void *arg) {
-    if (!audio_ctx.dma_buf) {
-        ESP_LOGE(TAG, "DMA Buffer not allocated");
-        vTaskDelete(NULL);
-        return;
-    }
+    // Runtime assertion: Buffer must be allocated
+    configASSERT(audio_ctx.dma_buf != NULL);
     
     // Subscribe to Watchdog
     esp_task_wdt_add(NULL);
@@ -107,7 +157,7 @@ static void audio_task(void *arg) {
             continue;
         }
 
-        size_t read_len = fread(audio_ctx.dma_buf, sizeof(int16_t), 256, audio_ctx.file);
+        size_t read_len = fread(audio_ctx.dma_buf, sizeof(int16_t), AUDIO_DMA_BUFFER_SAMPLES, audio_ctx.file);
         
         if (read_len == 0) {
             ESP_LOGW(TAG, "EOF reached, looping");
@@ -145,12 +195,14 @@ esp_err_t audio_manager_init(void) {
     audio_ctx.file = NULL;
     audio_ctx.vu_level = 0;
     audio_ctx.system_enabled = false;
+    audio_ctx.vu_history_idx = 0;
+    memset(audio_ctx.vu_history, 0, sizeof(audio_ctx.vu_history));
 
     CHECK_ESP(hal_i2s_init(), TAG, "I2S Init Failed");
     CHECK_ESP(hal_led_init(), TAG, "LED Init Failed");
 
-    // Standard buffer allocation (9.0/10 baseline)
-    audio_ctx.dma_buf = malloc(256 * sizeof(int16_t));
+    // Allocate DMA buffer (compile-time size limit)
+    audio_ctx.dma_buf = malloc(AUDIO_DMA_BUFFER_SAMPLES * sizeof(int16_t));
     if (!audio_ctx.dma_buf) return ESP_ERR_NO_MEM;
 
     // Open file initially with retries

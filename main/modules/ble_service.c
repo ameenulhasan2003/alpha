@@ -1,3 +1,33 @@
+/**
+ * @file ble_service.c
+ * @brief BLE Service - Protocol Handler and Data Router
+ * 
+ * Architecture:
+ * -------------
+ * - Queue Ownership: ble_queue (8 packets) owned by ble_service
+ * - Task Details: ble_proc, Priority 6, Stack 4096 bytes
+ * - Role: BLE packet processing, audio upload coordination, motor command routing
+ * 
+ * Buffer Management:
+ * ------------------
+ * - ble_packet_t: Max 512 bytes data payload + 3 bytes header = 515 bytes
+ * - Allocated on stack in ble_process_task, copied from GATTS callback
+ * - No dynamic allocation
+ * 
+ * Concurrency:
+ * ------------
+ * - ble_queue written from ISR context (GATTS callback)
+ * - ble_queue read from ble_process_task
+ * - No mutex needed (queue is thread-safe)
+ * 
+ * Protocol Constants:
+ * -------------------
+ * - PKT_TYPE_AUDIO: 0x01
+ * - PKT_TYPE_MOTOR: 0x03
+ * - WAV_HEADER_SIZE: 44 bytes
+ * - WAV_HEADER_SIG: 'RIFF' (first 2 bytes checked: 'R', 'I')
+ */
+
 #include "ble_service.h"
 #include "config/system_config.h"
 #include "common/error_defs.h"
@@ -24,6 +54,13 @@ static const char *TAG = "BLE_SVC";
 #define WAV_HEADER_SIG_I    'I'
 #define WAV_HEADER_SIZE     44
 
+// BLE Protocol State Machine
+typedef enum {
+    BLE_PROTO_IDLE,       // Waiting for data
+    BLE_PROTO_UPLOADING,  // Receiving audio chunks
+    BLE_PROTO_COMMAND     // Processing motor command (transient)
+} ble_proto_state_t;
+
 // Packet Structure corresponding to Client Protocol
 typedef struct {
     uint8_t type;
@@ -44,7 +81,7 @@ static esp_ble_adv_params_t adv_params = {
 static void ble_process_task(void *arg) {
     ble_packet_t pkt;
     uint32_t last_audio_rx_ms = 0;
-    bool is_uploading = false;
+    ble_proto_state_t proto_state = BLE_PROTO_IDLE;
     
     // Subscribe to Watchdog
     esp_task_wdt_add(NULL);
@@ -57,10 +94,13 @@ static void ble_process_task(void *arg) {
             // Audio Data
             if (pkt.type == PKT_TYPE_AUDIO) {
                 last_audio_rx_ms = esp_timer_get_time() / 1000;
-                is_uploading = true;
 
                 if (pkt.len > WAV_HEADER_SIZE && pkt.data[0] == WAV_HEADER_SIG_R && pkt.data[1] == WAV_HEADER_SIG_I) {
                     // New WAV Header - Start
+                    if (proto_state != BLE_PROTO_UPLOADING) {
+                        proto_state = BLE_PROTO_UPLOADING;
+                        ESP_LOGI(TAG, "Protocol State: IDLE -> UPLOADING");
+                    }
                     ESP_LOGI(TAG, "Audio Upload START");
                     audio_manager_prepare_write();
                     audio_manager_write_chunk(pkt.data + WAV_HEADER_SIZE, pkt.len - WAV_HEADER_SIZE);
@@ -72,9 +112,10 @@ static void ble_process_task(void *arg) {
             
             // Motor Command
             else if (pkt.type == PKT_TYPE_MOTOR) {
-                if (is_uploading) {
+                if (proto_state == BLE_PROTO_UPLOADING) {
                     audio_manager_finish_write();
-                    is_uploading = false;
+                    proto_state = BLE_PROTO_IDLE;
+                    ESP_LOGI(TAG, "Protocol State: UPLOADING -> IDLE");
                 }
                 
                 if (pkt.len > 0) {
@@ -84,12 +125,13 @@ static void ble_process_task(void *arg) {
             }
         } else {
             // Check for upload timeout
-            if (is_uploading) {
+            if (proto_state == BLE_PROTO_UPLOADING) {
                 uint32_t now = esp_timer_get_time() / 1000;
                 if (now - last_audio_rx_ms > 5000) { // 5 second timeout
                     ESP_LOGW(TAG, "Audio Upload TIMEOUT - Closing file");
                     audio_manager_finish_write();
-                    is_uploading = false;
+                    proto_state = BLE_PROTO_IDLE;
+                    ESP_LOGI(TAG, "Protocol State: UPLOADING -> IDLE (timeout)");
                 }
             }
         }
@@ -133,7 +175,7 @@ static void gatts_cb(esp_gatts_cb_event_t e, esp_gatt_if_t i, esp_ble_gatts_cb_p
             
         case ESP_GATTS_DISCONNECT_EVT:
             ESP_LOGI(TAG, "Client Disconnected - Triggering Cleanup");
-            // Send empty motor packet to trigger is_uploading cleanup in task
+            // Send empty motor packet to trigger proto_state cleanup in task
             ble_packet_t cleanup_pkt = { .type = PKT_TYPE_MOTOR, .len = 0 };
             xQueueSend(ble_queue, &cleanup_pkt, 0);
             

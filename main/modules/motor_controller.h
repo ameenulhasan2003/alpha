@@ -1,6 +1,27 @@
 /**
  * @file motor_controller.h
- * @brief Logic for motor speed control, state persistence and timeout management.
+ * @brief Motor control, speed management, and timeout monitoring.
+ * 
+ * Motor State Machine:
+ * --------------------
+ * States:
+ *   - MOTOR_STATE_IDLE: Motor stopped
+ *   - MOTOR_STATE_RUNNING: Motor active with timeout monitoring
+ * 
+ * Transitions:
+ *   IDLE -> RUNNING: On SWITCH_ON event
+ *   RUNNING -> IDLE: On SWITCH_OFF, MOTOR_TIMEOUT, or POWER_OFF event
+ * 
+ * Speed Codes (from BLE):
+ * -----------------------
+ *   - Code 1: FAST (800 duty cycle)
+ *   - Code 2: SLOW (300 duty cycle)
+ * 
+ * Timeout Mechanism:
+ * ------------------
+ *   - Runtime: 1000ms (MOTOR_RUN_TIME_MS)
+ *   - Monitored by motor_task polling every 20ms
+ *   - Sends SYS_EVENT_MOTOR_TIMEOUT to sys_controller on expiry
  */
 
 #ifndef MOTOR_CONTROLLER_H
