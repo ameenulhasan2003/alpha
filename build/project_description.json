@@ -1,7 +1,7 @@
 {
     "version":            "1.1",
     "project_name":       "hello_idf",
-    "project_version":    "9c91b2e-dirty",
+    "project_version":    "2175ae5-dirty",
     "project_path":       "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf",
     "idf_path":           "C:/Espressif/frameworks/esp-idf-v5.3.1",
     "build_dir":          "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build",

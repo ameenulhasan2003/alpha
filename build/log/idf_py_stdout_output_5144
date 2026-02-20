@@ -1,0 +1,201 @@
+[0;32mI (99) esp_image: segment 0: paddr=00010020 vaddr=3c0a002ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x15 (USB_UART_CHIP_RESET),boot:0x9 (SPI_FAST_FLASH_BOOT)
+Saved PC:0x4037ee26
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2810,len:0x178c
+load:0x403c8700,len:0x4
+load:0x403c8704,len:0xcb8
+load:0x403cb700,len:0x2db0
+entry 0x403c8914
+[0;32mI (26) boot: ESP-IDF v5.3.1-dirty 2nd stage bootloader[0m
+[0;32mI (27) boot: compile time Feb  4 2026 15:31:21[0m
+[0;32mI (27) boot: Multicore bootloader[0m
+[0;32mI (30) boot: chip revision: v0.2[0m
+[0;32mI (34) boot.esp32s3: Boot SPI Speed : 80MHz[0m
+[0;32mI (39) boot.esp32s3: SPI Mode       : DIO[0m
+[0;32mI (44) boot.esp32s3: SPI Flash Size : 16MB[0m
+[0;32mI (48) boot: Enabling RNG early entropy source...[0m
+[0;32mI (54) boot: Partition Table:[0m
+[0;32mI (57) boot: ## Label            Usage          Type ST Offset   Length[0m
+[0;32mI (65) boot:  0 nvs              WiFi data        01 02 00009000 00006000[0m
+[0;32mI (72) boot:  1 phy_init         RF data          01 01 0000f000 00001000[0m
+[0;32mI (80) boot:  2 factory          factory app      00 00 00010000 00100000[0m
+[0;32mI (87) boot:  3 littlefs         Unknown data     01 83 00110000 00200000[0m
+[0;32mI (95) boot: End of partition table[0m
+[0;32mI (99) esp_image: segment 0: paddr=00010020 vaddr=3c0a0020 size=2a4a4h (173220) map[0m
+[0;32mI (138) esp_image: segment 1: paddr=0003a4cc vaddr=3fc99e00 size=0440ch ( 17420) load[0m
+[0;32mI (142) esp_image: segment 2: paddr=0003e8e0 vaddr=40374000 size=01738h (  5944) load[0m
+[0;32mI (145) esp_image: segment 3: paddr=00040020 vaddr=42000020 size=92d10h (601360) map[0m
+[0;32mI (260) esp_image: segment 4: paddr=000d2d38 vaddr=40375738 size=14620h ( 83488) load[0m
+[0;32mI (288) boot: Loaded app from partition at offset 0x10000[0m
+[0;32mI (288) boot: Disabling RNG early entropy source...[0m
+[0;32mI (300) cpu_start: Multicore app[0m
+[0;32mI (309) cpu_start: Pro cpu start user code[0m
+[0;32mI (309) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (309) app_init: Application information:[0m
+[0;32mI (312) app_init: Project name:     hello_idf[0m
+[0;32mI (317) app_init: App version:      2175ae5-dirty[0m
+[0;32mI (322) app_init: Compile time:     Feb 16 2026 16:23:42[0m
+[0;32mI (328) app_init: ELF file SHA256:  db4941853...[0m
+[0;32mI (334) app_init: ESP-IDF:          v5.3.1-dirty[0m
+[0;32mI (339) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (344) efuse_init: Max chip rev:     v0.99 [0m
+[0;32mI (349) efuse_init: Chip rev:         v0.2[0m
+[0;32mI (354) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (361) heap_init: At 3FCA2498 len 00047278 (284 KiB): RAM[0m
+[0;32mI (367) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM[0m
+[0;32mI (373) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM[0m
+[0;32mI (379) heap_init: At 600FE100 len 00001EE8 (7 KiB): RTCRAM[0m
+[0;32mI (387) spi_flash: detected chip: boya[0m
+[0;32mI (390) spi_flash: flash io: dio[0m
+[0;33mW (394) i2s(legacy): legacy i2s driver is deprecated, please migrate to use driver/i2s_std.h, driver/i2s_pdm.h or driver/i2s_tdm.h[0m
+[0;32mI (406) sleep: Configure to isolate all GPIO pins in sleep state[0m
+[0;32mI (413) sleep: Enable automatic switching of GPIO sleep configuration[0m
+[0;32mI (420) coexist: coex firmware version: 4482466[0m
+[0;32mI (425) coexist: coexist rom version e7ae62f[0m
+[0;32mI (431) main_task: Started on CPU0[0m
+[0;32mI (441) main_task: Calling app_main()[0m
+[0;32mI (441) APP_MAIN: Booting...[0m
+[0;32mI (451) APP_MAIN: NVS Initialized[0m
+[0;32mI (451) APP_MAIN: LittleFS mounted at /fs[0m
+[0;32mI (451) gpio: GPIO[18]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;33mW (461) AUDIO_MGR: Audio file open failed (retrying 2...): /fs/audio.raw[0m
+[0;33mW (571) AUDIO_MGR: Audio file open failed (retrying 1...): /fs/audio.raw[0m
+[0;33mW (671) AUDIO_MGR: Audio file open failed (retrying 0...): /fs/audio.raw[0m
+[0;31mE (771) AUDIO_MGR: Audio file not found or inaccessible: /fs/audio.raw[0m
+[0;32mI (771) MOTOR_CTRL: Motor Duty Loaded: 800[0m
+[0;32mI (771) SYS_CTRL: State Transition: BOOT -> READY[0m
+[0;32mI (771) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (781) gpio: GPIO[17]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (791) SWITCH_DRV: Switch State Changed: OFF[0m
+[0;32mI (791) SYS_CTRL: Event Received: 2[0m
+[0;32mI (801) BLE_INIT: BT controller compile version [aa16a46][0m
+[0;32mI (801) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (811) BLE_INIT: Bluetooth MAC: 1c:db:d4:46:da:f6[0m
+[0;32mI (821) phy_init: phy_version 680,a6008b2,Jun  4 2024,16:41:10[0m
+[0;32mI (891) APP_MAIN: System READY[0m
+[0;32mI (891) main_task: Returned from app_main()[0m
+[0;32mI (10811) SYS_CTRL: Heap Health - Free: 232868, Min-Ever-Free: 228424[0m
+[0;32mI (21811) SYS_CTRL: Heap Health - Free: 232868, Min-Ever-Free: 228424[0m
+[0;32mI (32811) SYS_CTRL: Heap Health - Free: 232868, Min-Ever-Free: 228424[0m
+[0;32mI (34761) BLE_SVC: Client Connected[0m
+[0;32mI (43811) SYS_CTRL: Heap Health - Free: 229780, Min-Ever-Free: 228424[0m
+[0;32mI (46911) BLE_SVC: Protocol State: IDLE -> UPLOADING[0m
+[0;32mI (46911) BLE_SVC: Audio Upload START[0m
+[0;32mI (54811) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223660[0m
+[0;32mI (65811) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (76811) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (87811) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (96181) AUDIO_MGR: Audio file reopened for playback[0m
+[0;32mI (96181) BLE_SVC: Protocol State: UPLOADING -> IDLE[0m
+[0;32mI (98811) SYS_CTRL: Heap Health - Free: 228760, Min-Ever-Free: 223644[0m
+[0;32mI (103991) SWITCH_DRV: Switch State Changed: ON[0m
+[0;32mI (103991) SYS_CTRL: Event Received: 1[0m
+[0;32mI (103991) SYS_CTRL: State Transition: READY -> ACTIVE[0m
+[0;32mI (103991) MOTOR_CTRL: Motor START[0m
+[0;32mI (104001) AUDIO_MGR: Audio Rewind[0m
+[0;32mI (105011) SYS_CTRL: Event Received: 5[0m
+[0;32mI (105111) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (109111) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (120111) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (127541) SWITCH_DRV: Switch State Changed: OFF[0m
+[0;32mI (127541) SYS_CTRL: Event Received: 2[0m
+[0;32mI (127541) SYS_CTRL: State Transition: ACTIVE -> READY[0m
+[0;32mI (127561) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (128891) SWITCH_DRV: Switch State Changed: ON[0m
+[0;32mI (128891) SYS_CTRL: Event Received: 1[0m
+[0;32mI (128891) SYS_CTRL: State Transition: READY -> ACTIVE[0m
+[0;32mI (128891) MOTOR_CTRL: Motor START[0m
+[0;32mI (128901) AUDIO_MGR: Audio Rewind[0m
+[0;32mI (129911) SYS_CTRL: Event Received: 5[0m
+[0;32mI (130011) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (131011) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (132791) SWITCH_DRV: Switch State Changed: OFF[0m
+[0;32mI (132791) SYS_CTRL: Event Received: 2[0m
+[0;32mI (132791) SYS_CTRL: State Transition: ACTIVE -> READY[0m
+[0;32mI (132801) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (136541) SWITCH_DRV: Switch State Changed: ON[0m
+[0;32mI (136541) SYS_CTRL: Event Received: 1[0m
+[0;32mI (136541) SYS_CTRL: State Transition: READY -> ACTIVE[0m
+[0;32mI (136541) MOTOR_CTRL: Motor START[0m
+[0;32mI (136561) AUDIO_MGR: Audio Rewind[0m
+[0;32mI (137551) SYS_CTRL: Event Received: 5[0m
+[0;32mI (137771) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (137771) SYS_CTRL: Event Received: 5[0m
+[0;32mI (137801) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (138941) SWITCH_DRV: Switch State Changed: OFF[0m
+[0;32mI (138941) SYS_CTRL: Event Received: 2[0m
+[0;32mI (138941) SYS_CTRL: State Transition: ACTIVE -> READY[0m
+[0;32mI (138951) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (141041) SWITCH_DRV: Switch State Changed: ON[0m
+[0;32mI (141041) SYS_CTRL: Event Received: 1[0m
+[0;32mI (141041) SYS_CTRL: State Transition: READY -> ACTIVE[0m
+[0;32mI (141041) MOTOR_CTRL: Motor START[0m
+[0;32mI (141041) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (141051) AUDIO_MGR: Audio Rewind[0m
+[0;32mI (142051) SYS_CTRL: Event Received: 5[0m
+[0;32mI (142151) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (146291) SWITCH_DRV: Switch State Changed: OFF[0m
+[0;32mI (146291) SYS_CTRL: Event Received: 2[0m
+[0;32mI (146291) SYS_CTRL: State Transition: ACTIVE -> READY[0m
+[0;32mI (146371) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (149291) SWITCH_DRV: Switch State Changed: ON[0m
+[0;32mI (149291) SYS_CTRL: Event Received: 1[0m
+[0;32mI (149291) SYS_CTRL: State Transition: READY -> ACTIVE[0m
+[0;32mI (149291) MOTOR_CTRL: Motor START[0m
+[0;32mI (149311) AUDIO_MGR: Audio Rewind[0m
+[0;32mI (150311) SYS_CTRL: Event Received: 5[0m
+[0;32mI (150531) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (150531) SYS_CTRL: Event Received: 5[0m
+[0;32mI (150601) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (151601) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (153641) SWITCH_DRV: Switch State Changed: OFF[0m
+[0;32mI (153641) SYS_CTRL: Event Received: 2[0m
+[0;32mI (153641) SYS_CTRL: State Transition: ACTIVE -> READY[0m
+[0;32mI (153671) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (154841) SWITCH_DRV: Switch State Changed: ON[0m
+[0;32mI (154841) SYS_CTRL: Event Received: 1[0m
+[0;32mI (154841) SYS_CTRL: State Transition: READY -> ACTIVE[0m
+[0;32mI (154841) MOTOR_CTRL: Motor START[0m
+[0;32mI (154851) AUDIO_MGR: Audio Rewind[0m
+[0;32mI (155851) SYS_CTRL: Event Received: 5[0m
+[0;32mI (156071) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (156071) SYS_CTRL: Event Received: 5[0m
+[0;32mI (156101) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (162101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (173101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (184101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;33mW (188481) AUDIO_MGR: EOF reached, looping[0m
+[0;32mI (195101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (206101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (217101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;33mW (222921) AUDIO_MGR: EOF reached, looping[0m
+[0;32mI (228101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (239101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (250101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;33mW (257481) AUDIO_MGR: EOF reached, looping[0m
+[0;32mI (261101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (272101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (283101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;33mW (292041) AUDIO_MGR: EOF reached, looping[0m
+[0;32mI (294101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (305101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (316101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;33mW (326471) AUDIO_MGR: EOF reached, looping[0m
+[0;32mI (327101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (338101) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (340841) SWITCH_DRV: Switch State Changed: OFF[0m
+[0;32mI (340841) SYS_CTRL: Event Received: 2[0m
+[0;32mI (340841) SYS_CTRL: State Transition: ACTIVE -> READY[0m
+[0;32mI (340931) MOTOR_CTRL: Motor STOP[0m
+[0;32mI (348931) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (359931) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (370931) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (381931) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (392931) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (403931) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (414931) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (425931) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
+[0;32mI (436931) SYS_CTRL: Heap Health - Free: 224660, Min-Ever-Free: 223644[0m
