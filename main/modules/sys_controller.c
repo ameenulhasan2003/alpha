@@ -34,8 +34,10 @@
 #include "esp_heap_caps.h"
 
 #include "esp_task_wdt.h"
+#include "esp_task_wdt.h"
 #include "esp_timer.h"
 #include "config/system_config.h"
+#include "common/qa_log.h"
 
 static const char *TAG = "SYS_CTRL";
 
@@ -51,6 +53,7 @@ static void log_system_health(void) {
 }
 
 static void sys_task(void *arg) {
+    qa_log_stack_watermark("sys_task", "Start");
     sys_event_t evt;
     // Subscribe to Watchdog
     esp_task_wdt_add(NULL);
@@ -80,6 +83,7 @@ static void sys_task(void *arg) {
             motor_controller_handle_event(&evt);
         }
     }
+    qa_log_stack_watermark("sys_task", "Exit");
 }
 
 esp_err_t sys_controller_init(void) {

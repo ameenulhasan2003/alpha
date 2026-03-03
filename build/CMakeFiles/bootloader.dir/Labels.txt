@@ -1,13 +1,13 @@
 # Target labels
  bootloader
 # Source files and their labels
-C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/CMakeFiles/bootloader
-C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/CMakeFiles/bootloader.rule
-C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/CMakeFiles/bootloader-complete.rule
-C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp/bootloader-build.rule
-C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp/bootloader-configure.rule
-C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp/bootloader-download.rule
-C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp/bootloader-install.rule
-C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp/bootloader-mkdir.rule
-C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp/bootloader-patch.rule
-C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp/bootloader-update.rule
+D:/test_valitadtion/build/CMakeFiles/bootloader
+D:/test_valitadtion/build/CMakeFiles/bootloader.rule
+D:/test_valitadtion/build/CMakeFiles/bootloader-complete.rule
+D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp/bootloader-build.rule
+D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp/bootloader-configure.rule
+D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp/bootloader-download.rule
+D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp/bootloader-install.rule
+D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp/bootloader-mkdir.rule
+D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp/bootloader-patch.rule
+D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp/bootloader-update.rule

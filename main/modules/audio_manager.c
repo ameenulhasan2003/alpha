@@ -50,6 +50,7 @@
 #include "esp_log.h"
 #include "esp_task_wdt.h"
 #include "esp_heap_caps.h"
+#include "common/qa_log.h"
 
 static const char *TAG = "AUDIO_MGR";
 
@@ -126,6 +127,7 @@ static void process_vu(int16_t *samples, size_t count) {
 }
 
 static void audio_task(void *arg) {
+    qa_log_stack_watermark("audio_task", "Start");
     // Runtime assertion: Buffer must be allocated
     configASSERT(audio_ctx.dma_buf != NULL);
     
@@ -161,6 +163,7 @@ static void audio_task(void *arg) {
         
         if (read_len == 0) {
             ESP_LOGW(TAG, "EOF reached, looping");
+            qa_log_heap_snapshot("After playback completes");
             rewind(audio_ctx.file);
             xSemaphoreGive(audio_ctx.mutex);
             vTaskDelay(pdMS_TO_TICKS(10));
@@ -185,6 +188,7 @@ static void audio_task(void *arg) {
         xSemaphoreGive(audio_ctx.mutex);
         taskYIELD(); // Prevent starving other tasks
     }
+    qa_log_stack_watermark("audio_task", "Exit");
 }
 
 esp_err_t audio_manager_init(void) {
@@ -238,8 +242,12 @@ void audio_manager_handle_event(sys_event_t *evt) {
         case SYS_EVENT_SWITCH_ON:
             audio_ctx.system_enabled = true;
             if (audio_ctx.state == AUDIO_STATE_IDLE) {
+                if (!audio_ctx.file) {
+                    QA_LOGW("FW-PLAY-003", "Playback requested but no file present");
+                }
                 audio_ctx.state = AUDIO_STATE_PLAYING;
                 audio_ctx.request_rewind = true;
+                QA_LOGI("FW-PLAY-001", "Playback started");
             }
             break;
 
@@ -281,6 +289,7 @@ esp_err_t audio_manager_prepare_write(void) {
         return ESP_ERR_NOT_FOUND;
     }
     
+    QA_LOGI(TAG, "[FW-FS-001] File write operation started");
     xSemaphoreGive(audio_ctx.mutex);
     return ESP_OK;
 }
@@ -300,6 +309,8 @@ void audio_manager_write_chunk(const uint8_t *data, uint32_t len) {
 }
 
 void audio_manager_finish_write(void) {
+    qa_log_heap_snapshot("End of audio upload");
+    QA_LOGI(TAG, "[FW-FS-001] File write operation completed");
     xSemaphoreTake(audio_ctx.mutex, portMAX_DELAY);
     
     if (audio_ctx.file) {

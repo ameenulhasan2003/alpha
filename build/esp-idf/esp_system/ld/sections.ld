@@ -1,6 +1,6 @@
 /* Automatically generated file; DO NOT EDIT */
 /* Espressif IoT Development Framework Linker Script */
-/* Generated from: C:\Espressif\frameworks\esp-idf-v5.3.1\hello_idf\build\esp-idf\esp_system\ld\sections.ld.in */
+/* Generated from: D:\test_valitadtion\build\esp-idf\esp_system\ld\sections.ld.in */
 
 /*
 

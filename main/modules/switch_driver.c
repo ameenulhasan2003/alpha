@@ -5,6 +5,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "common/error_defs.h"
+#include "common/qa_log.h"
 
 static const char *TAG = "SWITCH_DRV";
 

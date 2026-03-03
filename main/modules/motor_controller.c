@@ -36,8 +36,10 @@
 #include "nvs.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_task_wdt.h"
+#include "common/qa_log.h"
 
 static const char *TAG = "MOTOR_CTRL";
 
@@ -83,6 +85,7 @@ static void save_speed_to_nvs(uint32_t duty) {
 }
 
 static void motor_task(void *arg) {
+    qa_log_stack_watermark("motor_task", "Start");
     // Subscribe to Watchdog
     esp_task_wdt_add(NULL);
     
@@ -103,6 +106,7 @@ static void motor_task(void *arg) {
         xSemaphoreGive(motor_ctx.mutex);
         vTaskDelay(pdMS_TO_TICKS(20));
     }
+    qa_log_stack_watermark("motor_task", "Exit");
 }
 
 void motor_controller_handle_event(sys_event_t *evt) {
@@ -155,8 +159,17 @@ void motor_controller_update_speed(uint8_t speed_code) {
     uint32_t new_duty = motor_ctx.current_duty;
     
     // speed_code 1 -> Fast, 2 -> Slow (Matching Protocol)
-    if (speed_code == 1) new_duty = MOTOR_FAST_DUTY;
-    else if (speed_code == 2) new_duty = MOTOR_SLOW_DUTY;
+    if (speed_code == 1) {
+        new_duty = MOTOR_FAST_DUTY;
+        QA_LOGI("FW-MOT-001", "Motor FAST, PWM=%d", (int)new_duty);
+    }
+    else if (speed_code == 2) {
+        new_duty = MOTOR_SLOW_DUTY;
+        QA_LOGI("FW-MOT-002", "Motor SLOW, PWM=%d", (int)new_duty);
+    }
+    else {
+        QA_LOGW("FW-MOT-003", "Invalid motor command=%d", speed_code);
+    }
     
     if (new_duty != motor_ctx.current_duty) {
         motor_ctx.current_duty = new_duty;

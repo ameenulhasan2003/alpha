@@ -21,6 +21,8 @@
 #include "esp_littlefs.h"
 #include "esp_log.h"
 #include "esp_err.h"
+#include "esp_system.h"
+#include "common/qa_log.h"
 
 // Modules
 #include "modules/sys_controller.h"
@@ -56,11 +58,14 @@ static void init_filesystem(void)
         return;
     }
     ESP_LOGI(TAG, "LittleFS mounted at %s", FS_BASE_PATH);
+    QA_LOGI(TAG, "[FW-FS-002] LittleFS mounted successfully");
 }
 
 void app_main(void)
 {
     ESP_LOGI(TAG, "Booting...");
+    esp_reset_reason_t reason = esp_reset_reason();
+    QA_LOGI(TAG, "[BOOT] Reset Reason: %d", reason);
 
     // 1. Initialize NVS (Required for WiFi/BT and Persistence)
     esp_err_t ret = ESP_OK;

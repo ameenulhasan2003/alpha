@@ -4,5 +4,8 @@
 # CMakeLists in this exact order for cmake to work correctly
 cmake_minimum_required(VERSION 3.16)
 
+# Disable ccache to prevent Windows file-locking race condition during parallel builds
+set(IDF_CCACHE_ENABLE 0)
+
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(hello_idf)
+project(test_valitadtion)

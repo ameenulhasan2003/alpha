@@ -8,11 +8,11 @@ if("${CONFIG}" STREQUAL "" OR "${CONFIG}" STREQUAL "")
   "flash_app_args"
   "flash_bootloader_args"
   "flasher_args.json"
-  "hello_idf.map"
   "ldgen_libraries"
   "ldgen_libraries.in"
   "littlefs_py_venv"
   "project_elf_src_esp32s3.c"
+  "test_valitadtion.map"
   "x509_crt_bundle.S"
   )
 endif()

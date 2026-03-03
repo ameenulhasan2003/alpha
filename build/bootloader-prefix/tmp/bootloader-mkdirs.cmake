@@ -5,18 +5,18 @@ cmake_minimum_required(VERSION 3.5)
 
 file(MAKE_DIRECTORY
   "C:/Espressif/frameworks/esp-idf-v5.3.1/components/bootloader/subproject"
-  "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader"
-  "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix"
-  "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/tmp"
-  "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp"
-  "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src"
-  "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp"
+  "D:/test_valitadtion/build/bootloader"
+  "D:/test_valitadtion/build/bootloader-prefix"
+  "D:/test_valitadtion/build/bootloader-prefix/tmp"
+  "D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp"
+  "D:/test_valitadtion/build/bootloader-prefix/src"
+  "D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp"
 )
 
 set(configSubDirs )
 foreach(subDir IN LISTS configSubDirs)
-    file(MAKE_DIRECTORY "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp/${subDir}")
+    file(MAKE_DIRECTORY "D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp/${subDir}")
 endforeach()
 if(cfgdir)
-  file(MAKE_DIRECTORY "C:/Espressif/frameworks/esp-idf-v5.3.1/hello_idf/build/bootloader-prefix/src/bootloader-stamp${cfgdir}") # cfgdir has leading slash
+  file(MAKE_DIRECTORY "D:/test_valitadtion/build/bootloader-prefix/src/bootloader-stamp${cfgdir}") # cfgdir has leading slash
 endif()

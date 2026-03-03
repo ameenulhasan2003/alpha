@@ -44,6 +44,7 @@
 #include <string.h>
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
+#include "common/qa_log.h"
 
 static const char *TAG = "BLE_SVC";
 
@@ -79,6 +80,7 @@ static esp_ble_adv_params_t adv_params = {
 };
 
 static void ble_process_task(void *arg) {
+    qa_log_stack_watermark("ble_process_task", "Start");
     ble_packet_t pkt;
     uint32_t last_audio_rx_ms = 0;
     ble_proto_state_t proto_state = BLE_PROTO_IDLE;
@@ -101,12 +103,17 @@ static void ble_process_task(void *arg) {
                         proto_state = BLE_PROTO_UPLOADING;
                         ESP_LOGI(TAG, "Protocol State: IDLE -> UPLOADING");
                     }
+                    QA_LOGI("FW-WAV-001", "Valid WAV header accepted");
                     ESP_LOGI(TAG, "Audio Upload START");
                     audio_manager_prepare_write();
                     audio_manager_write_chunk(pkt.data + WAV_HEADER_SIZE, pkt.len - WAV_HEADER_SIZE);
                 } else {
-                    // Continuation
-                    audio_manager_write_chunk(pkt.data, pkt.len);
+                    if (proto_state != BLE_PROTO_UPLOADING) {
+                        QA_LOGE("FW-WAV-003", "Invalid WAV header rejected");
+                    } else {
+                        // Continuation
+                        audio_manager_write_chunk(pkt.data, pkt.len);
+                    }
                 }
             }
             
@@ -116,12 +123,17 @@ static void ble_process_task(void *arg) {
                     audio_manager_finish_write();
                     proto_state = BLE_PROTO_IDLE;
                     ESP_LOGI(TAG, "Protocol State: UPLOADING -> IDLE");
+                    qa_log_heap_snapshot("End of Upload");
+                } else {
+                    QA_LOGW("FW-PKT-007", "Finish received mid-upload");
                 }
                 
                 if (pkt.len > 0) {
                     uint8_t speed_code = pkt.data[0];
                     motor_controller_update_speed(speed_code);
                 }
+            } else {
+                QA_LOGW("FW-PKT-004", "Invalid TYPE=0x%02X", pkt.type);
             }
         } else {
             // Check for upload timeout
@@ -132,10 +144,12 @@ static void ble_process_task(void *arg) {
                     audio_manager_finish_write();
                     proto_state = BLE_PROTO_IDLE;
                     ESP_LOGI(TAG, "Protocol State: UPLOADING -> IDLE (timeout)");
+                    qa_log_heap_snapshot("End of Upload (Timeout)");
                 }
             }
         }
     }
+    qa_log_stack_watermark("ble_process_task", "Exit");
 }
 
 static void gatts_cb(esp_gatts_cb_event_t e, esp_gatt_if_t i, esp_ble_gatts_cb_param_t *p) {
@@ -156,30 +170,52 @@ static void gatts_cb(esp_gatts_cb_event_t e, esp_gatt_if_t i, esp_ble_gatts_cb_p
             break;
             
         case ESP_GATTS_WRITE_EVT:
+            if (p->write.len < 4) {
+                QA_LOGW("FW-PKT-001", "Packet too small: len=%d", p->write.len);
+            }
             if (p->write.len >= 5) {
                 ble_packet_t pkt;
                 pkt.type = p->write.value[0];
                 pkt.len = p->write.len - 4;
-                if (pkt.len > sizeof(pkt.data)) pkt.len = sizeof(pkt.data);
+                
+                if (pkt.len > 512) {
+                    QA_LOGE("FW-PKT-003", "Packet too large: len=%d", pkt.len);
+                }
+                
+                if (pkt.len > sizeof(pkt.data)) {
+                    QA_LOGW("FW-PKT-002", "Packet fragmented: len=%d -> %d", pkt.len, (int)sizeof(pkt.data));
+                    pkt.len = sizeof(pkt.data);
+                }
                 
                 memcpy(pkt.data, p->write.value + 4, pkt.len);
                 if (xQueueSend(ble_queue, &pkt, 0) != pdTRUE) {
+                    QA_LOGE("FW-QUE-002", "Queue full, packet dropped");
                     ESP_LOGW(TAG, "BLE Queue Full");
+                } else {
+                    QA_LOGI("FW-QUE-001", "Queue depth=%d", (int)uxQueueMessagesWaiting(ble_queue));
                 }
             }
             break;
             
         case ESP_GATTS_CONNECT_EVT:
             ESP_LOGI(TAG, "Client Connected");
+            qa_log_heap_snapshot("BLE Connect");
+            QA_LOGI("FW-BLE-006", "BLE Client Connected");
             break;
             
         case ESP_GATTS_DISCONNECT_EVT:
             ESP_LOGI(TAG, "Client Disconnected - Triggering Cleanup");
+            qa_log_heap_snapshot("BLE Disconnect");
+            QA_LOGI("FW-BLE-006", "BLE Client Disconnected");
             // Send empty motor packet to trigger proto_state cleanup in task
             ble_packet_t cleanup_pkt = { .type = PKT_TYPE_MOTOR, .len = 0 };
             xQueueSend(ble_queue, &cleanup_pkt, 0);
             
             esp_ble_gap_start_advertising(&adv_params);
+            break;
+            
+        case ESP_GATTS_MTU_EVT:
+            QA_LOGI("FW-BLE-004", "MTU=%d", p->mtu.mtu);
             break;
         
         default: break;
