@@ -36,7 +36,6 @@
 #include "nvs.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_task_wdt.h"
 #include "common/qa_log.h"
@@ -176,5 +175,19 @@ void motor_controller_update_speed(uint8_t speed_code) {
         save_speed_to_nvs(new_duty);
         ESP_LOGI(TAG, "Motor Speed Updated: %lu", new_duty);
     }
+    xSemaphoreGive(motor_ctx.mutex);
+}
+uint32_t motor_controller_get_current_duty(void) {
+    uint32_t duty;
+    xSemaphoreTake(motor_ctx.mutex, portMAX_DELAY);
+    duty = motor_ctx.current_duty;
+    xSemaphoreGive(motor_ctx.mutex);
+    return duty;
+}
+
+void motor_controller_save_speed(uint32_t duty) {
+    xSemaphoreTake(motor_ctx.mutex, portMAX_DELAY);
+    motor_ctx.current_duty = duty;
+    save_speed_to_nvs(duty);
     xSemaphoreGive(motor_ctx.mutex);
 }

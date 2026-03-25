@@ -23,12 +23,35 @@
  * BLE UUIDs:
  *   - Service UUID: 0x00FF
  *   - Characteristic UUID: 0xFF01
+ * 
+ * OTA UUIDs:
+ *   - Service UUID: 0xABFF
+ *   - Control Char UUID: 0xFF02
+ *   - Data Char UUID: 0xFF03
+ * 
+ * OTA Commands:
+ *   - OTA_CMD_START: 0x01
+ *   - OTA_CMD_DATA:  0x02
+ *   - OTA_CMD_END:   0x03
+ *   - OTA_CMD_ABORT: 0x04
  */
 
 #ifndef BLE_SERVICE_H
 #define BLE_SERVICE_H
 
 #include "esp_err.h"
+
+// OTA Definitions
+#define OTA_SERVICE_UUID      0xABFF
+#define OTA_CONTROL_CHAR_UUID 0xFF02
+#define OTA_DATA_CHAR_UUID    0xFF03
+
+typedef enum {
+    OTA_CMD_START = 0x01,
+    OTA_CMD_DATA  = 0x02,
+    OTA_CMD_END   = 0x03,
+    OTA_CMD_ABORT = 0x04
+} ota_command_t;
 
 /**
  * @brief Initialize the BLE Stack, including GAP and GATTS profile registration.
@@ -42,5 +65,13 @@
  *    - Others: Error code from ESP-IDF BLE stack
  */
 esp_err_t ble_service_init(void);
+
+/**
+ * @brief Send an OTA status notification to the BLE client.
+ * 
+ * @param data Pointer to the status buffer.
+ * @param len Length of the data.
+ */
+void ble_service_send_ota_status(const uint8_t *data, size_t len);
 
 #endif // BLE_SERVICE_H

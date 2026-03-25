@@ -1,0 +1,8 @@
+build/
+.cache/
+managed_components/
+*.pyc
+__pycache__/
+sdkconfig.old
+*.bin
+!partitions/*.csv

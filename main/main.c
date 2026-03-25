@@ -90,24 +90,23 @@ void app_main(void)
     // 2. Initialize Filesystem
     init_filesystem();
 
-    // 3. Initialize System Controller (and downstream modules: Audio, Motor)
+    // 3. Initialize BLE
+    ret = ble_service_init();
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "FATAL: BLE Service Init Failed (%s)", esp_err_to_name(ret));
+    }
+
+    // 4. Initialize System Controller (and downstream modules: Audio, Motor)
     ret = sys_controller_init();
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "FATAL: System Controller Init Failed (%s)", esp_err_to_name(ret));
         sys_controller_halt(ret);
     }
 
-    // 4. Initialize Inputs (Switch)
+    // 5. Initialize Inputs (Switch)
     ret = switch_driver_init();
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "FATAL: Switch Driver Init Failed (%s)", esp_err_to_name(ret));
-        sys_controller_halt(ret);
-    }
-
-    // 5. Initialize BLE
-    ret = ble_service_init();
-    if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "FATAL: BLE Service Init Failed (%s)", esp_err_to_name(ret));
         sys_controller_halt(ret);
     }
 

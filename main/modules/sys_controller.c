@@ -25,6 +25,7 @@
 #include "sys_controller.h"
 #include "modules/audio_manager.h"
 #include "modules/motor_controller.h"
+#include "modules/ota_manager.h"
 #include "common/error_defs.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -38,6 +39,8 @@
 #include "esp_timer.h"
 #include "config/system_config.h"
 #include "common/qa_log.h"
+#include "esp_gap_ble_api.h"
+#include "nvs_flash.h"
 
 static const char *TAG = "SYS_CTRL";
 
@@ -70,13 +73,81 @@ static void sys_task(void *arg) {
         if (xQueueReceive(sys_queue, &evt, pdMS_TO_TICKS(1000))) {
             ESP_LOGI(TAG, "Event Received: %d", evt.id);
             
-            // State transition logging
-            if (evt.id == SYS_EVENT_SWITCH_ON && current_state == SYS_STATE_READY) {
-                current_state = SYS_STATE_ACTIVE;
-                ESP_LOGI(TAG, "State Transition: READY -> ACTIVE");
-            } else if (evt.id == SYS_EVENT_SWITCH_OFF && current_state == SYS_STATE_ACTIVE) {
-                current_state = SYS_STATE_READY;
-                ESP_LOGI(TAG, "State Transition: ACTIVE -> READY");
+            switch (evt.id) {
+            case SYS_EVENT_SWITCH_ON:
+                if (current_state == SYS_STATE_READY) {
+                    current_state = SYS_STATE_ACTIVE;
+                    ESP_LOGI(TAG, "State Transition: READY -> ACTIVE");
+                }
+                break;
+            case SYS_EVENT_SWITCH_OFF:
+                if (current_state == SYS_STATE_ACTIVE) {
+                    current_state = SYS_STATE_READY;
+                    ESP_LOGI(TAG, "State Transition: ACTIVE -> READY");
+                }
+                break;
+            case SYS_EVENT_RESET_OWNER:
+                ESP_LOGW(TAG, "OWNERSHIP RESET TRIGGERED");
+                QA_LOGW(TAG, "[FW-OWN-001] Erasing all bonding information");
+                
+                // 1. Backup crucial settings
+                uint32_t current_duty = motor_controller_get_current_duty();
+                ESP_LOGI(TAG, "Backing up motor speed: %lu", current_duty);
+
+                // 2. Surgical erase of BLE bonds
+                int dev_num = esp_ble_get_bond_device_num();
+                if (dev_num > 0) {
+                    esp_ble_bond_dev_t *dev_list = (esp_ble_bond_dev_t *)malloc(sizeof(esp_ble_bond_dev_t) * dev_num);
+                    if (dev_list) {
+                        if (esp_ble_get_bond_device_list(&dev_num, dev_list) == ESP_OK) {
+                            for (int i = 0; i < dev_num; i++) {
+                                esp_ble_remove_bond_device(dev_list[i].bd_addr);
+                            }
+                        }
+                        free(dev_list);
+                    }
+                }
+                
+                // 3. "Nuclear" erase of NVS to guarantee no keys survive
+                ESP_LOGW(TAG, "Exhaustive NVS erase in progress...");
+                nvs_flash_erase();
+                
+                // 4. Restore crucial settings to fresh NVS
+                ESP_LOGI(TAG, "Restoring motor speed: %lu", current_duty);
+                nvs_flash_init(); // Re-init so we can write
+                motor_controller_save_speed(current_duty);
+                
+                ESP_LOGW(TAG, "System will reboot to enter PAIRING_MODE...");
+                vTaskDelay(pdMS_TO_TICKS(1500));
+                esp_restart();
+                break;
+            case SYS_EVENT_BOND_ADDED:
+                if (current_state == SYS_STATE_PAIRING) {
+                    ESP_LOGI(TAG, "New Bond Added. Transitioning: PAIRING -> LOCKED");
+                    QA_LOGI(TAG, "[FW-OWN-003] Device transitioned to LOCKED_MODE via bonding");
+                    current_state = SYS_STATE_LOCKED;
+                }
+                break;
+            case SYS_EVENT_OTA_START:
+                if (current_state != SYS_STATE_HALT) {
+                    current_state = SYS_STATE_OTA;
+                    ESP_LOGI(TAG, "State Transition: -> OTA");
+                }
+                break;
+            default:
+                break;
+            }
+
+            // Dispatch to modules
+            ota_manager_handle_event(&evt);
+            audio_manager_handle_event(&evt);
+            motor_controller_handle_event(&evt);
+
+            // Global State Guard: Stop activities if in OTA
+            if (current_state == SYS_STATE_OTA) {
+                sys_event_t stop_evt = { .id = SYS_EVENT_POWER_OFF };
+                audio_manager_handle_event(&stop_evt);
+                motor_controller_handle_event(&stop_evt);
             }
             
             audio_manager_handle_event(&evt);
@@ -99,9 +170,17 @@ esp_err_t sys_controller_init(void) {
         return ESP_ERR_NO_MEM;
     }
     
-    // State transition: BOOT -> READY
-    current_state = SYS_STATE_READY;
-    ESP_LOGI(TAG, "State Transition: BOOT -> READY");
+    // Ownership State Initialization
+    int bonded_devices = esp_ble_get_bond_device_num();
+    if (bonded_devices > 0) {
+        current_state = SYS_STATE_LOCKED;
+        ESP_LOGI(TAG, "State Transition: BOOT -> LOCKED (%d bonded devices)", bonded_devices);
+        QA_LOGI(TAG, "[FW-OWN-003] Device in LOCKED_MODE");
+    } else {
+        current_state = SYS_STATE_PAIRING;
+        ESP_LOGI(TAG, "State Transition: BOOT -> PAIRING (%d bonded devices)", bonded_devices);
+        QA_LOGI(TAG, "[FW-OWN-002] Device in PAIRING_MODE");
+    }
     
     return ESP_OK;
 }

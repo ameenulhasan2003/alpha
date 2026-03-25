@@ -37,19 +37,24 @@
  * Loads previous speed from NVS and starts the background task for 
  * timeout management.
  * 
- * @return 
  *    - ESP_OK: Success
  *    - ESP_ERR_NO_MEM: Task creation failed
- *    - Others: Hardware init failure
  */
 esp_err_t motor_controller_init(void);
 
+uint32_t motor_controller_get_current_duty(void);
+
 /**
- * @brief Update and persist the motor speed.
- * 
- * @param speed_code 1 for Fast, 2 for Slow. Other values are ignored.
+ * @brief Update and persist the motor speed based on a code.
+ * @param speed_code 1 for Fast, 2 for Slow.
  */
 void motor_controller_update_speed(uint8_t speed_code);
+
+/**
+ * @brief Save a specific duty cycle to NVS.
+ * @param duty The duty to persist.
+ */
+void motor_controller_save_speed(uint32_t duty);
 
 /**
  * @brief Handle system events (switch ON/OFF, timeout)

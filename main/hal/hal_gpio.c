@@ -7,7 +7,7 @@ static const char *TAG = "HAL_GPIO";
 
 esp_err_t hal_gpio_init(void)
 {
-    // Switch Input: Pull-up enabled
+    // Switch Input: Pull-up enabled (Active Low)
     gpio_config_t sw_conf = {
         .pin_bit_mask = (1ULL << SWITCH_INPUT_PIN),
         .mode = GPIO_MODE_INPUT,
@@ -32,8 +32,7 @@ esp_err_t hal_gpio_init(void)
 
 bool hal_gpio_read_switch(void)
 {
-    // Switch connects to GND, so 0 is ON (Active), 1 is OFF (Inactive)
-    // We invert it here so "true" means "Switch ON"
+    // Switch is now assumed Active Low (GND-connected)
     return (gpio_get_level(SWITCH_INPUT_PIN) == 0);
 }
 
